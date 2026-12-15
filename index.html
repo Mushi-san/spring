@@ -75,9 +75,7 @@
     .spring-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
     .spring-letter { font-size: 15px; font-weight: 800; }
     .spring-description { font-size: 10px; }
-    .line-button { display: block; width: min(100%, 260px); min-height: 44px; margin: 14px auto 0; border: 0; border-radius: 11px; background: var(--blue); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
-    .line-button:hover { background: #3156cb; }
-    .line-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
+    .line-button { display: block; margin: 14px auto 0; }
     .line-button[hidden] { display: none; }
     .plot-actions { display: flex; justify-content: center; gap: 9px; margin-top: 9px; }
     .plot-action { min-height: 38px; padding: 0 13px; border: 1px solid #dfe5ef; border-radius: 10px; background: #fff; color: #53617a; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -260,7 +258,7 @@
             <span class="legend-item"><span class="legend-dot c"></span>C</span>
           </div>
         </div>
-        <button id="line-button" class="line-button" type="button" aria-pressed="false" hidden>グラフの線を表示</button>
+        <button id="line-button" class="plot-action line-button" type="button" aria-pressed="false" hidden>グラフの線を表示</button>
         <div class="plot-actions" aria-label="プロットの編集">
           <button id="undo-plot" class="plot-action" type="button" disabled>最後の点を消す</button>
           <button id="reset-plots" class="plot-action" type="button" disabled>すべてリセット</button>
