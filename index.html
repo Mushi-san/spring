@@ -269,9 +269,9 @@
       <div class="card-heading">
         <div>
           <h2 id="quiz-title">力と伸びの確認問題</h2>
-          <p class="subheading">実験で見た関係を、3問で確認しよう</p>
+          <p class="subheading">実験で見た関係を、5問で確認しよう</p>
         </div>
-        <span class="quiz-progress" id="quiz-progress" aria-live="polite">問題 1 / 3</span>
+        <span class="quiz-progress" id="quiz-progress" aria-live="polite">問題 1 / 5</span>
       </div>
       <p class="quiz-question" id="quiz-question"></p>
       <div class="quiz-options" id="quiz-options" role="group" aria-labelledby="quiz-question"></div>
@@ -321,6 +321,18 @@
         options: ["A（やわらかい）", "B（ふつう）", "C（かたい）"],
         answer: 2,
         explanation: "かたいばねほど、同じ力を加えても伸びは小さくなります。"
+      },
+      {
+        question: "ばねB（75 N/m）に3 Nの力を加えると、伸びはおよそ何cmですか？",
+        options: ["2.25 cm", "4 cm", "25 cm"],
+        answer: 1,
+        explanation: "伸びは 3 ÷ 75 m = 0.04 m、つまり4 cmです。"
+      },
+      {
+        question: "力と伸びの関係をグラフにすると、どのような形になりますか？",
+        options: ["原点を通る直線", "右上がりの曲線", "横一直線"],
+        answer: 0,
+        explanation: "ばねの伸びは力に比例するので、グラフは原点を通る直線になります。"
       }
     ];
     let quizIndex = 0;
@@ -455,7 +467,7 @@
 
     function showQuizResult() {
       quizProgress.textContent = "結果";
-      quizQuestion.textContent = `3問中 ${quizScore}問正解！`;
+      quizQuestion.textContent = `${quizQuestions.length}問中 ${quizScore}問正解！`;
       quizOptions.replaceChildren();
       quizFeedback.textContent = quizScore === quizQuestions.length
         ? "全問正解です。力と伸びの関係をしっかり理解できています。"
