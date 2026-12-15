@@ -63,6 +63,11 @@
     .controls { display: grid; gap: 19px; margin-top: 20px; }
     .control-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 9px; font-size: 13px; font-weight: 700; }
     .control-top output { color: var(--blue); font-variant-numeric: tabular-nums; }
+    .weight-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .weight-button { min-height: 42px; border: 1px solid #dfe5ef; border-radius: 11px; background: #fff; color: #53617a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+    .weight-button:hover { border-color: #9aacec; background: #f5f7ff; }
+    .weight-button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .weight-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
     input[type="range"] { width: 100%; margin: 0; accent-color: var(--blue); cursor: pointer; }
     .range-limits { display: flex; justify-content: space-between; margin-top: 5px; color: #8792a6; font-size: 10px; }
 
@@ -113,7 +118,7 @@
         <div class="card-heading">
           <div>
             <h2 id="experiment-title">ばねの実験</h2>
-            <p class="subheading">スライダーを動かして力を加えよう</p>
+            <p class="subheading">重りを増やして、ばねの変化を観察しよう</p>
           </div>
           <span class="pill" id="force-badge">0.0 N</span>
         </div>
@@ -153,9 +158,15 @@
 
         <div class="controls">
           <div>
-            <div class="control-top"><label for="force-slider">加える力</label><output id="force-output" for="force-slider">0.0 N</output></div>
-            <input id="force-slider" type="range" min="0" max="5" step="0.25" value="0" aria-label="ばねに加える力">
-            <div class="range-limits"><span>0 N</span><span>5 N</span></div>
+            <div class="control-top"><span id="weight-label">加えた重りの数</span><output id="force-output" aria-live="polite">1 個</output></div>
+            <div class="weight-options" role="group" aria-labelledby="weight-label" aria-describedby="weight-hint">
+              <button class="weight-button" type="button" data-weights="1" aria-pressed="true">1 個</button>
+              <button class="weight-button" type="button" data-weights="2" aria-pressed="false">2 個</button>
+              <button class="weight-button" type="button" data-weights="3" aria-pressed="false">3 個</button>
+              <button class="weight-button" type="button" data-weights="4" aria-pressed="false">4 個</button>
+              <button class="weight-button" type="button" data-weights="5" aria-pressed="false">5 個</button>
+            </div>
+            <p class="subheading" id="weight-hint">重り1個を 1 N として計算します</p>
           </div>
           <div>
             <div class="control-top"><label for="stiffness-slider">ばねのかたさ</label><output id="stiffness-output" for="stiffness-slider">50 N/m</output></div>
@@ -211,11 +222,11 @@
         <p class="note">※ ばねの重さや、伸びきってしまう影響は考えない理想的な実験です。</p>
       </section>
     </div>
-    <footer>スライダーを動かして、ばねの変化を観察してみよう</footer>
+    <footer>重りの数を選んで、ばねの変化を観察してみよう</footer>
   </main>
 
   <script>
-    const forceSlider = document.querySelector("#force-slider");
+    const weightButtons = document.querySelectorAll(".weight-button");
     const stiffnessSlider = document.querySelector("#stiffness-slider");
     const forceValue = document.querySelector("#force-value");
     const extensionValue = document.querySelector("#extension-value");
@@ -223,9 +234,10 @@
     const stiffnessOutput = document.querySelector("#stiffness-output");
     const forceBadge = document.querySelector("#force-badge");
     const insight = document.querySelector("#insight");
+    let weightCount = 1;
 
     function updateExperiment() {
-      const force = Number(forceSlider.value);
+      const force = weightCount;
       const stiffness = Number(stiffnessSlider.value);
       const extensionCm = force / stiffness * 100;
       const extension = extensionCm.toFixed(1);
@@ -233,7 +245,10 @@
 
       forceValue.textContent = forceText;
       extensionValue.textContent = extension;
-      forceOutput.textContent = `${forceText} N`;
+      forceOutput.textContent = `${weightCount} 個`;
+      weightButtons.forEach(button => {
+        button.setAttribute("aria-pressed", Number(button.dataset.weights) === weightCount);
+      });
       stiffnessOutput.textContent = `${stiffness} N/m`;
       forceBadge.textContent = `${forceText} N`;
 
@@ -253,7 +268,7 @@
       const weight = document.querySelector("#weight");
       weight.setAttribute("y", weightY);
       document.querySelector("#weight-label").setAttribute("y", weightY + 22);
-      document.querySelector("#weight-label").textContent = `${forceText} N`;
+      document.querySelector("#weight-label").textContent = `${weightCount} 個`;
       const arrow = document.querySelector("#force-arrow");
       arrow.setAttribute("y1", weightY + 42);
       arrow.setAttribute("y2", Math.min(weightY + 61, 242));
@@ -277,13 +292,18 @@
         `力${forceText}ニュートン、伸び${extension}センチメートルの位置をグラフに表示しています。`;
 
       if (force === 0) {
-        insight.innerHTML = "力を加えると、ばねは伸びます。スライダーを動かして変化を見てみましょう。";
+        insight.innerHTML = "力を加えると、ばねは伸びます。重りの数を選んで変化を見てみましょう。";
       } else {
-        insight.innerHTML = `力 <strong>${forceText} N</strong> のとき、伸びは <strong>${extension} cm</strong>。ばね定数は <strong>${stiffness} N/m</strong> です。`;
+        insight.innerHTML = `重り <strong>${weightCount} 個</strong>（${forceText} N）のとき、伸びは <strong>${extension} cm</strong>。ばね定数は <strong>${stiffness} N/m</strong> です。`;
       }
     }
 
-    forceSlider.addEventListener("input", updateExperiment);
+    weightButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        weightCount = Number(button.dataset.weights);
+        updateExperiment();
+      });
+    });
     stiffnessSlider.addEventListener("input", updateExperiment);
     updateExperiment();
   </script>
