@@ -345,9 +345,32 @@
         explanation: "ばねの伸びは力に比例するので、グラフは原点を通る直線になります。"
       }
     ];
+    const challengeQuestions = [
+      {
+        question: "ばねA（50 N/m）に3 Nの力を加えると、伸びは何cmですか？",
+        options: ["3 cm", "6 cm", "15 cm"],
+        answer: 1,
+        explanation: "伸びは 力 ÷ ばね定数 で求めます。3 ÷ 50 m = 0.06 m、つまり6 cmです。"
+      },
+      {
+        question: "ばねB（75 N/m）を6 cm伸ばすには、何Nの力が必要ですか？",
+        options: ["0.8 N", "4.5 N", "12.5 N"],
+        answer: 1,
+        explanation: "6 cmは0.06 mです。力は ばね定数 × 伸び なので、75 × 0.06 = 4.5 Nです。"
+      },
+      {
+        question: "ばねC（100 N/m）に7.5 Nの力を加えると、伸びは何cmですか？",
+        options: ["0.75 cm", "7.5 cm", "75 cm"],
+        answer: 1,
+        explanation: "伸びは 7.5 ÷ 100 m = 0.075 m、つまり7.5 cmです。"
+      }
+    ];
     let quizIndex = 0;
+    let quizMode = "basic";
     let quizScore = 0;
+    let challengeScore = 0;
     let quizAnswered = false;
+    let quizComplete = false;
 
     function updateExperiment() {
       const force = weightCount;
@@ -485,13 +508,17 @@
     }
 
     function renderQuiz() {
-      const current = quizQuestions[quizIndex];
+      const currentQuestions = quizMode === "challenge" ? challengeQuestions : quizQuestions;
+      const current = currentQuestions[quizIndex];
       quizAnswered = false;
-      quizProgress.textContent = `問題 ${quizIndex + 1} / ${quizQuestions.length}`;
+      quizComplete = false;
+      quizProgress.textContent = quizMode === "challenge"
+        ? `チャレンジ ${quizIndex + 1} / ${challengeQuestions.length}`
+        : `問題 ${quizIndex + 1} / ${quizQuestions.length}`;
       quizQuestion.textContent = current.question;
       quizFeedback.textContent = "";
       quizNext.hidden = true;
-      quizNext.textContent = quizIndex === quizQuestions.length - 1 ? "結果を見る" : "次の問題へ";
+      quizNext.textContent = quizIndex === currentQuestions.length - 1 ? "結果を見る" : "次の問題へ";
       quizOptions.replaceChildren();
 
       current.options.forEach((option, index) => {
@@ -503,13 +530,21 @@
           if (quizAnswered) return;
           quizAnswered = true;
           const correct = index === current.answer;
-          if (correct) quizScore++;
+          if (correct) {
+            if (quizMode === "challenge") challengeScore++;
+            else quizScore++;
+          }
           quizOptions.querySelectorAll("button").forEach((choice, choiceIndex) => {
             choice.disabled = true;
             if (choiceIndex === current.answer) choice.classList.add("correct");
             else if (choiceIndex === index) choice.classList.add("incorrect");
           });
           quizFeedback.textContent = `${correct ? "正解！" : "おしい！"} ${current.explanation}`;
+          if (quizIndex === currentQuestions.length - 1) {
+            quizNext.textContent = quizMode === "basic" && quizScore === quizQuestions.length
+              ? "チャレンジ問題へ"
+              : "結果を見る";
+          }
           quizNext.hidden = false;
         });
         quizOptions.append(button);
@@ -517,22 +552,36 @@
     }
 
     function showQuizResult() {
-      quizProgress.textContent = "結果";
-      quizQuestion.textContent = `${quizQuestions.length}問中 ${quizScore}問正解！`;
+      quizComplete = true;
+      quizProgress.textContent = quizMode === "challenge" ? "チャレンジ結果" : "結果";
+      quizQuestion.textContent = quizMode === "challenge"
+        ? `基本問題 ${quizScore} / ${quizQuestions.length}問正解、チャレンジ問題 ${challengeScore} / ${challengeQuestions.length}問正解！`
+        : `${quizQuestions.length}問中 ${quizScore}問正解！`;
       quizOptions.replaceChildren();
-      quizFeedback.textContent = quizScore === quizQuestions.length
-        ? "全問正解です。力と伸びの関係をしっかり理解できています。"
+      quizFeedback.textContent = quizMode === "challenge"
+        ? challengeScore === challengeQuestions.length
+          ? "チャレンジ問題も全問正解です。力・伸び・ばね定数の関係をしっかり理解できています。"
+          : "グラフや実験をもう一度見て、力と伸びの関係を確かめてみましょう。"
         : "グラフや実験をもう一度見て、力と伸びの関係を確かめてみましょう。";
       quizNext.textContent = "もう一度挑戦する";
     }
 
     quizNext.addEventListener("click", () => {
-      if (quizIndex === quizQuestions.length) {
+      if (quizComplete) {
+        quizMode = "basic";
         quizIndex = 0;
         quizScore = 0;
+        challengeScore = 0;
         renderQuiz();
-      } else if (quizAnswered && quizIndex === quizQuestions.length - 1) {
-        quizIndex++;
+      } else if (quizMode === "basic" && quizIndex === quizQuestions.length - 1 && quizAnswered) {
+        if (quizScore === quizQuestions.length) {
+          quizMode = "challenge";
+          quizIndex = 0;
+          renderQuiz();
+        } else {
+          showQuizResult();
+        }
+      } else if (quizMode === "challenge" && quizIndex === challengeQuestions.length - 1 && quizAnswered) {
         showQuizResult();
       } else if (quizAnswered) {
         quizIndex++;
