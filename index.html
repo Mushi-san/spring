@@ -81,8 +81,12 @@
     .graph-card { padding: 22px; }
     .graph-wrap { margin-top: 14px; }
     #graph { display: block; width: 100%; height: auto; overflow: visible; }
-    .graph-legend { display: flex; align-items: center; gap: 7px; margin: 3px 0 0 48px; color: var(--muted); font-size: 11px; }
-    .legend-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+    .graph-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; margin: 3px 0 0 48px; color: var(--muted); font-size: 11px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .legend-dot.a { background: #4169e1; }
+    .legend-dot.b { background: #22a889; }
+    .legend-dot.c { background: #e58b32; }
     .insight { margin-top: 16px; padding: 15px; border-radius: 14px; background: #f0f4ff; color: #34466d; font-size: 13px; line-height: 1.8; }
     .insight strong { color: #2447b6; }
     .formula { display: flex; justify-content: center; align-items: center; gap: 9px; margin-top: 17px; padding: 14px 10px; border: 1px dashed #cbd5ea; border-radius: 13px; color: #425273; font-size: 15px; font-weight: 800; }
@@ -203,7 +207,7 @@
         <div class="graph-wrap">
           <svg id="graph" viewBox="0 0 400 300" role="img" aria-labelledby="chart-title chart-desc">
             <title id="chart-title">力とばねの伸びのグラフ</title>
-            <desc id="chart-desc">原点を通る直線上に現在の力と伸びを表示します。</desc>
+            <desc id="chart-desc">重りを選ぶと、その力と伸びの組み合わせを点でプロットします。</desc>
             <g stroke="#e9edf4" stroke-width="1">
               <line x1="58" y1="225" x2="370" y2="225"/><line x1="58" y1="175" x2="370" y2="175"/>
               <line x1="58" y1="125" x2="370" y2="125"/><line x1="58" y1="75" x2="370" y2="75"/>
@@ -222,12 +226,13 @@
             <line x1="58" y1="230" x2="58" y2="20" stroke="#9ba7ba" stroke-width="1.5"/>
             <text x="214" y="272" fill="#596781" font-size="11" text-anchor="middle">ばねの伸び（cm）</text>
             <text x="15" y="126" fill="#596781" font-size="11" text-anchor="middle" transform="rotate(-90 15 126)">力（N）</text>
-            <line id="graph-line" x1="58" y1="225" x2="370" y2="25" stroke="#4169e1" stroke-width="3" stroke-linecap="round"/>
-            <line id="graph-guide-x" x1="58" y1="0" x2="58" y2="225" stroke="#91a5e8" stroke-dasharray="4 4"/>
-            <line id="graph-guide-y" x1="0" y1="225" x2="58" y2="225" stroke="#91a5e8" stroke-dasharray="4 4"/>
-            <circle id="graph-point" cx="58" cy="225" r="6" fill="#4169e1" stroke="#fff" stroke-width="3"/>
+            <g id="graph-points"></g>
           </svg>
-          <div class="graph-legend"><span class="legend-dot"></span><span>いまの力と伸び</span></div>
+          <div class="graph-legend" aria-label="ばねの種類ごとのプロット色">
+            <span class="legend-item"><span class="legend-dot a"></span>A</span>
+            <span class="legend-item"><span class="legend-dot b"></span>B</span>
+            <span class="legend-item"><span class="legend-dot c"></span>C</span>
+          </div>
         </div>
         <div class="insight" id="insight" aria-live="polite">
           力と伸びは<strong>比例</strong>します。力を2倍にすると、ばねの伸びも2倍になります。
@@ -250,9 +255,11 @@
     const stiffnessOutput = document.querySelector("#stiffness-output");
     const forceBadge = document.querySelector("#force-badge");
     const insight = document.querySelector("#insight");
+    const graphPoints = document.querySelector("#graph-points");
     let weightCount = 1;
     let stiffness = 50;
     let springType = "A";
+    const plottedMeasurements = new Set();
 
     function updateExperiment() {
       const force = weightCount;
@@ -293,24 +300,6 @@
       arrow.setAttribute("y1", weightY + 42);
       arrow.setAttribute("y2", Math.min(weightY + 61, 242));
 
-      const pointX = 58 + extensionCm / 10 * 312;
-      const pointY = 225 - force / 5 * 200;
-      document.querySelector("#graph-line").setAttribute("x2", 58 + Math.min(10, 500 / stiffness) / 10 * 312);
-      document.querySelector("#graph-line").setAttribute("y2", 25);
-      const point = document.querySelector("#graph-point");
-      point.setAttribute("cx", pointX);
-      point.setAttribute("cy", pointY);
-      const guideX = document.querySelector("#graph-guide-x");
-      guideX.setAttribute("x1", pointX);
-      guideX.setAttribute("x2", pointX);
-      guideX.setAttribute("y1", pointY);
-      const guideY = document.querySelector("#graph-guide-y");
-      guideY.setAttribute("y1", pointY);
-      guideY.setAttribute("y2", pointY);
-      guideY.setAttribute("x2", pointX);
-      document.querySelector("#chart-desc").textContent =
-        `力${forceText}ニュートン、伸び${extension}センチメートルの位置をグラフに表示しています。`;
-
       if (force === 0) {
         insight.innerHTML = "力を加えると、ばねは伸びます。重りの数を選んで変化を見てみましょう。";
       } else {
@@ -318,10 +307,33 @@
       }
     }
 
+    function plotMeasurement() {
+      const measurementKey = `${springType}-${weightCount}`;
+      if (plottedMeasurements.has(measurementKey)) return;
+
+      const extensionCm = weightCount / stiffness * 100;
+      const point = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      const springColors = { A: "#4169e1", B: "#22a889", C: "#e58b32" };
+      point.setAttribute("cx", 58 + extensionCm / 10 * 312);
+      point.setAttribute("cy", 225 - weightCount / 5 * 200);
+      point.setAttribute("r", "7");
+      point.setAttribute("fill", springColors[springType]);
+      point.setAttribute("stroke", "#fff");
+      point.setAttribute("stroke-width", "2");
+      title.textContent = `ばね${springType}、重り${weightCount}個、力${weightCount}N、伸び${extensionCm.toFixed(1)}cm`;
+      point.append(title);
+      graphPoints.append(point);
+      plottedMeasurements.add(measurementKey);
+      document.querySelector("#chart-desc").textContent =
+        `ばね${springType}で重り${weightCount}個を選択しました。力${weightCount}ニュートン、伸び${extensionCm.toFixed(1)}センチメートルの位置にプロットしました。これまでのプロットは${plottedMeasurements.size}個です。`;
+    }
+
     weightButtons.forEach(button => {
       button.addEventListener("click", () => {
         weightCount = Number(button.dataset.weights);
         updateExperiment();
+        plotMeasurement();
       });
     });
     springButtons.forEach(button => {
