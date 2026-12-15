@@ -68,6 +68,13 @@
     .weight-button:hover { border-color: #9aacec; background: #f5f7ff; }
     .weight-button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
     .weight-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
+    .spring-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .spring-button { display: grid; min-height: 54px; place-content: center; gap: 3px; border: 1px solid #dfe5ef; border-radius: 11px; background: #fff; color: #53617a; font: inherit; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+    .spring-button:hover { border-color: #9aacec; background: #f5f7ff; }
+    .spring-button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .spring-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
+    .spring-letter { font-size: 15px; font-weight: 800; }
+    .spring-description { font-size: 10px; }
     input[type="range"] { width: 100%; margin: 0; accent-color: var(--blue); cursor: pointer; }
     .range-limits { display: flex; justify-content: space-between; margin-top: 5px; color: #8792a6; font-size: 10px; }
 
@@ -169,9 +176,18 @@
             <p class="subheading" id="weight-hint">重り1個を 1 N として計算します</p>
           </div>
           <div>
-            <div class="control-top"><label for="stiffness-slider">ばねのかたさ</label><output id="stiffness-output" for="stiffness-slider">50 N/m</output></div>
-            <input id="stiffness-slider" type="range" min="50" max="100" step="5" value="50" aria-label="ばね定数">
-            <div class="range-limits"><span>やわらかい</span><span>かたい</span></div>
+            <div class="control-top"><span id="spring-label">ばねの種類</span><output id="stiffness-output" aria-live="polite">A・50 N/m</output></div>
+            <div class="spring-options" role="group" aria-labelledby="spring-label">
+              <button class="spring-button" type="button" data-stiffness="50" data-spring="A" aria-pressed="true" aria-label="A、やわらかい、ばね定数50 N/m">
+                <span class="spring-letter">A</span><span class="spring-description">やわらかい</span>
+              </button>
+              <button class="spring-button" type="button" data-stiffness="75" data-spring="B" aria-pressed="false" aria-label="B、ふつう、ばね定数75 N/m">
+                <span class="spring-letter">B</span><span class="spring-description">ふつう</span>
+              </button>
+              <button class="spring-button" type="button" data-stiffness="100" data-spring="C" aria-pressed="false" aria-label="C、かたい、ばね定数100 N/m">
+                <span class="spring-letter">C</span><span class="spring-description">かたい</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -227,7 +243,7 @@
 
   <script>
     const weightButtons = document.querySelectorAll(".weight-button");
-    const stiffnessSlider = document.querySelector("#stiffness-slider");
+    const springButtons = document.querySelectorAll(".spring-button");
     const forceValue = document.querySelector("#force-value");
     const extensionValue = document.querySelector("#extension-value");
     const forceOutput = document.querySelector("#force-output");
@@ -235,10 +251,11 @@
     const forceBadge = document.querySelector("#force-badge");
     const insight = document.querySelector("#insight");
     let weightCount = 1;
+    let stiffness = 50;
+    let springType = "A";
 
     function updateExperiment() {
       const force = weightCount;
-      const stiffness = Number(stiffnessSlider.value);
       const extensionCm = force / stiffness * 100;
       const extension = extensionCm.toFixed(1);
       const forceText = force.toFixed(1);
@@ -249,7 +266,10 @@
       weightButtons.forEach(button => {
         button.setAttribute("aria-pressed", Number(button.dataset.weights) === weightCount);
       });
-      stiffnessOutput.textContent = `${stiffness} N/m`;
+      stiffnessOutput.textContent = `${springType}・${stiffness} N/m`;
+      springButtons.forEach(button => {
+        button.setAttribute("aria-pressed", button.dataset.spring === springType);
+      });
       forceBadge.textContent = `${forceText} N`;
 
       const top = 36;
@@ -304,7 +324,13 @@
         updateExperiment();
       });
     });
-    stiffnessSlider.addEventListener("input", updateExperiment);
+    springButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        stiffness = Number(button.dataset.stiffness);
+        springType = button.dataset.spring;
+        updateExperiment();
+      });
+    });
     updateExperiment();
   </script>
 </body>
