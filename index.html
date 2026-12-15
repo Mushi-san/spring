@@ -79,6 +79,11 @@
     .line-button:hover { background: #3156cb; }
     .line-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
     .line-button[hidden] { display: none; }
+    .plot-actions { display: flex; justify-content: center; gap: 9px; margin-top: 9px; }
+    .plot-action { min-height: 38px; padding: 0 13px; border: 1px solid #dfe5ef; border-radius: 10px; background: #fff; color: #53617a; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .plot-action:hover:not(:disabled) { border-color: #9aacec; background: #f5f7ff; }
+    .plot-action:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
+    .plot-action:disabled { color: #a4adbc; cursor: not-allowed; }
     input[type="range"] { width: 100%; margin: 0; accent-color: var(--blue); cursor: pointer; }
     .range-limits { display: flex; justify-content: space-between; margin-top: 5px; color: #8792a6; font-size: 10px; }
 
@@ -256,6 +261,10 @@
           </div>
         </div>
         <button id="line-button" class="line-button" type="button" aria-pressed="false" hidden>グラフの線を表示</button>
+        <div class="plot-actions" aria-label="プロットの編集">
+          <button id="undo-plot" class="plot-action" type="button" disabled>最後の点を消す</button>
+          <button id="reset-plots" class="plot-action" type="button" disabled>すべてリセット</button>
+        </div>
         <div class="insight" id="insight" aria-live="polite">
           力と伸びは<strong>比例</strong>します。力を2倍にすると、ばねの伸びも2倍になります。
         </div>
@@ -293,6 +302,8 @@
     const graphPoints = document.querySelector("#graph-points");
     const graphLines = document.querySelector("#graph-lines");
     const lineButton = document.querySelector("#line-button");
+    const undoPlotButton = document.querySelector("#undo-plot");
+    const resetPlotsButton = document.querySelector("#reset-plots");
     const quizProgress = document.querySelector("#quiz-progress");
     const quizQuestion = document.querySelector("#quiz-question");
     const quizOptions = document.querySelector("#quiz-options");
@@ -302,6 +313,7 @@
     let stiffness = 50;
     let springType = "A";
     const plottedMeasurements = new Map();
+    const plotHistory = [];
     let linesVisible = false;
     const quizQuestions = [
       {
@@ -405,9 +417,8 @@
       graphPoints.append(point);
       if (!plottedMeasurements.has(springType)) plottedMeasurements.set(springType, new Map());
       plottedMeasurements.get(springType).set(weightCount, { x: pointX, y: pointY });
-      if ([1, 2, 3, 4, 5].every(count => plottedMeasurements.get(springType).has(count))) {
-        lineButton.hidden = false;
-      }
+      plotHistory.push({ springType, weightCount, point });
+      updatePlotControls();
       if (linesVisible) drawCompletedLines();
       document.querySelector("#chart-desc").textContent =
         `ばね${springType}で重り${weightCount}個を選択しました。力${weightCount}ニュートン、伸び${extensionCm.toFixed(1)}センチメートルの位置にプロットしました。`;
@@ -431,6 +442,48 @@
         line.setAttribute("stroke-linejoin", "round");
         graphLines.append(line);
       }
+    }
+
+    function updatePlotControls() {
+      const hasCompletedSpring = [...plottedMeasurements.values()].some(measurements =>
+        [1, 2, 3, 4, 5].every(count => measurements.has(count))
+      );
+      lineButton.hidden = !hasCompletedSpring;
+      undoPlotButton.disabled = plotHistory.length === 0;
+      resetPlotsButton.disabled = plotHistory.length === 0;
+      if (!hasCompletedSpring && linesVisible) {
+        linesVisible = false;
+        graphLines.replaceChildren();
+        lineButton.setAttribute("aria-pressed", false);
+        lineButton.textContent = "グラフの線を表示";
+      }
+    }
+
+    function undoLastPlot() {
+      const lastPlot = plotHistory.pop();
+      if (!lastPlot) return;
+
+      lastPlot.point.remove();
+      const springPlots = plottedMeasurements.get(lastPlot.springType);
+      springPlots.delete(lastPlot.weightCount);
+      if (springPlots.size === 0) plottedMeasurements.delete(lastPlot.springType);
+      updatePlotControls();
+      if (linesVisible) drawCompletedLines();
+      document.querySelector("#chart-desc").textContent =
+        `最後にプロットした、ばね${lastPlot.springType}・重り${lastPlot.weightCount}個の点を消しました。残りのプロットは${plotHistory.length}個です。`;
+    }
+
+    function resetPlots() {
+      plotHistory.splice(0, plotHistory.length);
+      plottedMeasurements.clear();
+      graphPoints.replaceChildren();
+      graphLines.replaceChildren();
+      linesVisible = false;
+      lineButton.setAttribute("aria-pressed", false);
+      lineButton.textContent = "グラフの線を表示";
+      updatePlotControls();
+      document.querySelector("#chart-desc").textContent =
+        "プロットをリセットしました。重りを選ぶと、その力と伸びの組み合わせを点でプロットします。";
     }
 
     function renderQuiz() {
@@ -513,6 +566,8 @@
       lineButton.setAttribute("aria-pressed", linesVisible);
       lineButton.textContent = linesVisible ? "グラフの線を隠す" : "グラフの線を表示";
     });
+    undoPlotButton.addEventListener("click", undoLastPlot);
+    resetPlotsButton.addEventListener("click", resetPlots);
     updateExperiment();
     renderQuiz();
   </script>
