@@ -75,6 +75,10 @@
     .spring-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
     .spring-letter { font-size: 15px; font-weight: 800; }
     .spring-description { font-size: 10px; }
+    .line-button { display: block; width: min(100%, 260px); min-height: 44px; margin: 14px auto 0; border: 0; border-radius: 11px; background: var(--blue); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .line-button:hover { background: #3156cb; }
+    .line-button:focus-visible { outline: 3px solid #aebdf5; outline-offset: 2px; }
+    .line-button[hidden] { display: none; }
     input[type="range"] { width: 100%; margin: 0; accent-color: var(--blue); cursor: pointer; }
     .range-limits { display: flex; justify-content: space-between; margin-top: 5px; color: #8792a6; font-size: 10px; }
 
@@ -226,6 +230,7 @@
             <line x1="58" y1="230" x2="58" y2="20" stroke="#9ba7ba" stroke-width="1.5"/>
             <text x="214" y="272" fill="#596781" font-size="11" text-anchor="middle">ばねの伸び（cm）</text>
             <text x="15" y="126" fill="#596781" font-size="11" text-anchor="middle" transform="rotate(-90 15 126)">力（N）</text>
+            <g id="graph-lines"></g>
             <g id="graph-points"></g>
           </svg>
           <div class="graph-legend" aria-label="ばねの種類ごとのプロット色">
@@ -234,6 +239,7 @@
             <span class="legend-item"><span class="legend-dot c"></span>C</span>
           </div>
         </div>
+        <button id="line-button" class="line-button" type="button" aria-pressed="false" hidden>グラフの線を表示</button>
         <div class="insight" id="insight" aria-live="polite">
           力と伸びは<strong>比例</strong>します。力を2倍にすると、ばねの伸びも2倍になります。
         </div>
@@ -256,10 +262,13 @@
     const forceBadge = document.querySelector("#force-badge");
     const insight = document.querySelector("#insight");
     const graphPoints = document.querySelector("#graph-points");
+    const graphLines = document.querySelector("#graph-lines");
+    const lineButton = document.querySelector("#line-button");
     let weightCount = 1;
     let stiffness = 50;
     let springType = "A";
-    const plottedMeasurements = new Set();
+    const plottedMeasurements = new Map();
+    let linesVisible = false;
 
     function updateExperiment() {
       const force = weightCount;
@@ -308,15 +317,16 @@
     }
 
     function plotMeasurement() {
-      const measurementKey = `${springType}-${weightCount}`;
-      if (plottedMeasurements.has(measurementKey)) return;
+      if (plottedMeasurements.get(springType)?.has(weightCount)) return;
 
       const extensionCm = weightCount / stiffness * 100;
+      const pointX = 58 + extensionCm / 10 * 312;
+      const pointY = 225 - weightCount / 5 * 200;
       const point = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
       const springColors = { A: "#4169e1", B: "#22a889", C: "#e58b32" };
-      point.setAttribute("cx", 58 + extensionCm / 10 * 312);
-      point.setAttribute("cy", 225 - weightCount / 5 * 200);
+      point.setAttribute("cx", pointX);
+      point.setAttribute("cy", pointY);
       point.setAttribute("r", "7");
       point.setAttribute("fill", springColors[springType]);
       point.setAttribute("stroke", "#fff");
@@ -324,9 +334,34 @@
       title.textContent = `ばね${springType}、重り${weightCount}個、力${weightCount}N、伸び${extensionCm.toFixed(1)}cm`;
       point.append(title);
       graphPoints.append(point);
-      plottedMeasurements.add(measurementKey);
+      if (!plottedMeasurements.has(springType)) plottedMeasurements.set(springType, new Map());
+      plottedMeasurements.get(springType).set(weightCount, { x: pointX, y: pointY });
+      if ([1, 2, 3, 4, 5].every(count => plottedMeasurements.get(springType).has(count))) {
+        lineButton.hidden = false;
+      }
+      if (linesVisible) drawCompletedLines();
       document.querySelector("#chart-desc").textContent =
-        `ばね${springType}で重り${weightCount}個を選択しました。力${weightCount}ニュートン、伸び${extensionCm.toFixed(1)}センチメートルの位置にプロットしました。これまでのプロットは${plottedMeasurements.size}個です。`;
+        `ばね${springType}で重り${weightCount}個を選択しました。力${weightCount}ニュートン、伸び${extensionCm.toFixed(1)}センチメートルの位置にプロットしました。`;
+    }
+
+    function drawCompletedLines() {
+      graphLines.replaceChildren();
+      const springColors = { A: "#4169e1", B: "#22a889", C: "#e58b32" };
+      for (const [type, measurements] of plottedMeasurements) {
+        if (![1, 2, 3, 4, 5].every(count => measurements.has(count))) continue;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        const points = [ "58,225", ...[1, 2, 3, 4, 5].map(count => {
+          const point = measurements.get(count);
+          return `${point.x},${point.y}`;
+        }) ];
+        line.setAttribute("points", points.join(" "));
+        line.setAttribute("fill", "none");
+        line.setAttribute("stroke", springColors[type]);
+        line.setAttribute("stroke-width", "3");
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("stroke-linejoin", "round");
+        graphLines.append(line);
+      }
     }
 
     weightButtons.forEach(button => {
@@ -342,6 +377,16 @@
         springType = button.dataset.spring;
         updateExperiment();
       });
+    });
+    lineButton.addEventListener("click", () => {
+      linesVisible = !linesVisible;
+      if (linesVisible) {
+        drawCompletedLines();
+      } else {
+        graphLines.replaceChildren();
+      }
+      lineButton.setAttribute("aria-pressed", linesVisible);
+      lineButton.textContent = linesVisible ? "グラフの線を隠す" : "グラフの線を表示";
     });
     updateExperiment();
   </script>
